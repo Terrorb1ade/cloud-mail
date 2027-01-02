@@ -1,0 +1,39 @@
+name: Sync Upstream
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync_latest_from_upstream:
+    runs-on: ubuntu-latest
+    name: Sync latest commits and tags from upstream
+
+    steps:
+    - name: Checkout target repo
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        token: ${{ secrets.SYNC_TOKEN }}
+
+    - name: Sync upstream branch and tags
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+
+        cp .github/workflows/auto_sync.yml /tmp/auto_sync.yml
+
+        git remote add upstream https://github.com/maillab/cloud-mail.git || true
+        git fetch upstream --tags
+        git fetch upstream main
+
+        git reset --hard upstream/main
+
+        mkdir -p .github/workflows
+        cp /tmp/auto_sync.yml .github/workflows/auto_sync.yml
+        git add .github/workflows/auto_sync.yml
+        git commit -m "chore: restore auto_sync.yml" || true
+
+        git push origin main --force
+        git push origin --tags --force
